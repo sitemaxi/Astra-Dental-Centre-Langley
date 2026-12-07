@@ -8,7 +8,7 @@ import {
   Calendar, Clock, Eye, Tag, User, Share2,
   Twitter, Linkedin, Link2, ChevronRight, ChevronDown, Facebook
 } from "lucide-react";
-import { getPostBySlug, getPublishedPosts, incrementViews, type BlogPost } from "../lib/blogApi";
+import { getPostBySlug, getPublishedPosts, incrementViews, isPostLive, type BlogPost } from "../lib/blogApi";
 
 function ShareButton({ icon: Icon, label, onClick }: { icon: React.ElementType; label: string; onClick: () => void }) {
   return (
@@ -85,7 +85,7 @@ export default function BlogPostPage() {
     if (!slug) return;
     setLoading(true);
     getPostBySlug(slug).then((p) => {
-      if (!p || (!isPreview && p.status !== "published")) {
+      if (!p || (!isPreview && !isPostLive(p))) {
         setNotFound(true);
         setLoading(false);
         return;

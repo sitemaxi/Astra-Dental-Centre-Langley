@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { ArrowLeft, Save, Globe, Image as ImageIcon, X, Loader2, AlertCircle, CheckCircle2, Plus, Trash2, CreditCard as Edit3, Eye, Sparkles, Settings } from "lucide-react";
+import { ArrowLeft, Save, Globe, Image as ImageIcon, X, Loader2, AlertCircle, CheckCircle2, Plus, Trash2, CreditCard as Edit3, Eye, Sparkles, Settings, Clock, FileText } from "lucide-react";
 import {
   getPostById, createPost, updatePost, generateSlug,
   type BlogPost, type BlogPostInsert
@@ -17,6 +17,15 @@ type MediaMode = "featured" | "inline" | "og";
 const inputClass = "w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all";
 const labelClass = "block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5";
 
+function toLocalInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatPublishDate(d: Date): string {
+  return d.toLocaleString("en-CA", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
 export default function AdminBlogEditorPage() {
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
@@ -24,6 +33,8 @@ export default function AdminBlogEditorPage() {
 
   const editorRef = useRef<RichTextEditorRef>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoSaveInFlight = useRef<Promise<void> | null>(null);
+  const savingRef = useRef(false);
   const [mediaOpen, setMediaOpen] = useState(false);
   const [mediaMode, setMediaMode] = useState<MediaMode>("featured");
   const [slugLocked, setSlugLocked] = useState(!isNew);
@@ -52,6 +63,7 @@ export default function AdminBlogEditorPage() {
     published_at: null,
   });
 
+  const formRef = useRef(form);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [saveError, setError] = useState("");
@@ -105,7 +117,7 @@ export default function AdminBlogEditorPage() {
     setMediaOpen(false);
   };
 
-  const buildPayload = (publishNow = false): BlogPostInsert => {
+  const buildPayload = (form: Partial<BlogPost>, publishNow = false): BlogPostInsert => {
     const p: BlogPostInsert = {
       title: form.title ?? "",
       slug: form.slug ?? "",
@@ -117,12 +129,12 @@ export default function AdminBlogEditorPage() {
       author_avatar: form.author_avatar ?? null,
       category: form.category ?? null,
       tags: form.tags ?? [],
-      status: publishNow ? "published" : (form.status as BlogPost["status"] ?? "draft"),
-      published: publishNow ? true : (form.published ?? false),
+      status: publishNow ? "published" : (form.status === "published" ? "published" : "draft"),
+      published: publishNow ? true : form.status === "published",
       published_at: publishNow && !form.published_at
         ? new Date().toISOString()
         : (form.published_at ?? null),
-      schedule_for: form.schedule_for ?? null,
+      schedule_for: null,
       read_time: form.read_time ?? 5,
       meta_title: form.meta_title ?? null,
       meta_description: form.meta_description ?? null,
@@ -136,48 +148,72 @@ export default function AdminBlogEditorPage() {
     return p;
   };
 
-  const handleSave = async (publishNow = false) => {
+  const handleSave = async (publishNow = false, unpublish = false) => {
     if (!form.title?.trim()) { setError("Title is required."); return; }
     if (!form.content?.trim()) { setError("Content is required."); return; }
     setError("");
     setSaving(true);
+    savingRef.current = true;
     try {
-      const payload = buildPayload(publishNow);
+      await autoSaveInFlight.current;
+      const source = unpublish ? { ...formRef.current, status: "draft" as const } : formRef.current;
+      const payload = buildPayload(source, publishNow);
       if (isNew) {
         const post = await createPost(payload);
         setLastSaved(new Date());
         navigate(`/admin/blog/edit/${post.id}`, { replace: true });
       } else {
-        await updatePost(id!, payload);
+        const post = await updatePost(id!, payload);
+        setForm((prev) => ({
+          ...prev,
+          status: post.status,
+          published: post.published,
+          published_at: post.published_at,
+          schedule_for: post.schedule_for,
+          workflow_status: post.workflow_status,
+        }));
         setLastSaved(new Date());
         setAutoSaveStatus("saved");
       }
     } catch (e: unknown) {
       setError((e as Error).message ?? "Save failed.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
-  // Auto-save every 10 seconds for existing posts
   useEffect(() => {
-    if (isNew) return;
-    autoSaveTimer.current = setInterval(async () => {
-      if (!form.title?.trim() || !form.content?.trim()) return;
+    formRef.current = form;
+  }, [form]);
+
+  useEffect(() => {
+    if (isNew || !id) return;
+    autoSaveTimer.current = setInterval(() => {
+      const latest = formRef.current;
+      if (savingRef.current || autoSaveInFlight.current) return;
+      if (!latest.title?.trim() || !latest.content?.trim()) return;
       setAutoSaveStatus("saving");
-      try {
-        await updatePost(id!, buildPayload());
-        setLastSaved(new Date());
-        setAutoSaveStatus("saved");
-      } catch {
-        setAutoSaveStatus("idle");
-      }
+      autoSaveInFlight.current = updatePost(id, buildPayload(latest))
+        .then(() => {
+          setLastSaved(new Date());
+          setAutoSaveStatus("saved");
+        })
+        .catch(() => setAutoSaveStatus("idle"))
+        .finally(() => { autoSaveInFlight.current = null; });
     }, 10000);
     return () => {
       if (autoSaveTimer.current) clearInterval(autoSaveTimer.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, isNew, form.title, form.content]);
+  }, [id, isNew]);
+
+  const publishDate = form.published_at ? new Date(form.published_at) : null;
+  const isLive = form.status === "published" && !!publishDate && publishDate.getTime() <= Date.now();
+  const isScheduled = form.status === "published" && !!publishDate && publishDate.getTime() > Date.now();
+  const dateIsFuture = !!publishDate && publishDate.getTime() > Date.now();
+  const primaryLabel = dateIsFuture ? "Schedule" : isLive ? "Update" : "Publish";
+  const secondaryLabel = form.status === "published" ? "Save Changes" : "Save Draft";
 
   const addFaq = () => {
     set("faq_section", [...(form.faq_section ?? []), { question: "", answer: "" }]);
@@ -282,7 +318,7 @@ export default function AdminBlogEditorPage() {
             </Link>
             {form.status === "published" && !isNew && (
               <a
-                href={`/blog/${form.slug}`}
+                href={`/blog/${form.slug}${isLive ? "" : "?preview=true"}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
@@ -296,15 +332,15 @@ export default function AdminBlogEditorPage() {
               className="flex items-center gap-1.5 px-4 py-2 border border-gray-200 bg-white text-sm font-medium rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-60"
             >
               <Save size={14} />
-              Save Draft
+              {secondaryLabel}
             </button>
             <button
               onClick={() => handleSave(true)}
               disabled={saving}
               className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-60"
             >
-              {saving ? <Loader2 size={14} className="animate-spin" /> : <Globe size={14} />}
-              Publish
+              {saving ? <Loader2 size={14} className="animate-spin" /> : dateIsFuture ? <Clock size={14} /> : <Globe size={14} />}
+              {primaryLabel}
             </button>
           </div>
         </div>
@@ -430,42 +466,28 @@ export default function AdminBlogEditorPage() {
             <CollapsibleSection title="Publish" defaultOpen>
               <div>
                 <label className={labelClass}>Status</label>
-                <div className="flex gap-2">
-                  {(["draft", "published", "scheduled"] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => set("status", s)}
-                      className={`flex-1 py-2 text-xs font-semibold rounded-lg border transition-colors capitalize ${
-                        form.status === s
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "border-gray-200 text-gray-600 hover:bg-gray-50"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
+                <div className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-medium ${
+                  isLive ? "bg-emerald-50 border-emerald-100 text-emerald-700"
+                    : isScheduled ? "bg-amber-50 border-amber-100 text-amber-700"
+                    : "bg-gray-50 border-gray-200 text-gray-600"
+                }`}>
+                  {isLive ? <Globe size={14} /> : isScheduled ? <Clock size={14} /> : <FileText size={14} />}
+                  {isLive ? "Published" : isScheduled ? `Scheduled for ${formatPublishDate(publishDate!)}` : "Draft"}
                 </div>
               </div>
-              {form.status === "scheduled" && (
-                <div>
-                  <label className={labelClass}>Schedule For</label>
-                  <input
-                    type="datetime-local"
-                    value={form.schedule_for?.slice(0, 16) ?? ""}
-                    onChange={(e) => set("schedule_for", e.target.value ? new Date(e.target.value).toISOString() : null)}
-                    className={inputClass}
-                  />
-                </div>
-              )}
               <div>
-                <label className={labelClass}>Publish Date</label>
+                <label className={labelClass}>Publish Date &amp; Time</label>
                 <input
-                  type="date"
-                  value={form.published_at ? form.published_at.slice(0, 10) : ""}
+                  type="datetime-local"
+                  value={publishDate ? toLocalInputValue(publishDate) : ""}
                   onChange={(e) => set("published_at", e.target.value ? new Date(e.target.value).toISOString() : null)}
                   className={inputClass}
                 />
+                <p className="text-xs text-gray-400 mt-1.5 leading-relaxed">
+                  {dateIsFuture
+                    ? "This post stays hidden and appears on the website automatically at this time."
+                    : "Leave empty to use the current time when you publish."}
+                </p>
               </div>
               <div className="flex gap-2 pt-1">
                 <button
@@ -474,7 +496,7 @@ export default function AdminBlogEditorPage() {
                   disabled={saving}
                   className="flex-1 py-2.5 border border-gray-200 text-sm font-medium rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
                 >
-                  <Save size={13} /> Save Draft
+                  <Save size={13} /> {secondaryLabel}
                 </button>
                 <button
                   type="button"
@@ -482,10 +504,20 @@ export default function AdminBlogEditorPage() {
                   disabled={saving}
                   className="flex-1 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-60 flex items-center justify-center gap-1.5"
                 >
-                  {saving ? <Loader2 size={13} className="animate-spin" /> : <Globe size={13} />}
-                  Publish
+                  {saving ? <Loader2 size={13} className="animate-spin" /> : dateIsFuture ? <Clock size={13} /> : <Globe size={13} />}
+                  {primaryLabel}
                 </button>
               </div>
+              {form.status === "published" && !isNew && (
+                <button
+                  type="button"
+                  onClick={() => handleSave(false, true)}
+                  disabled={saving}
+                  className="w-full text-xs font-medium text-gray-500 hover:text-red-600 transition-colors disabled:opacity-60"
+                >
+                  Move back to drafts
+                </button>
+              )}
             </CollapsibleSection>
 
             {/* Post Details */}

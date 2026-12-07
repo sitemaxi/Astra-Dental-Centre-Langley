@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SquarePen as PenSquare, Trash2, ExternalLink, PlusCircle, LogOut, Eye, Clock, Tag, CalendarDays, ChevronRight, Loader2, AlertCircle, Users, TrendingUp, Calendar, BarChart2, FileText, Sparkles, MapPin, Image as ImageIcon, ClipboardList, Download, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { getAllPosts, deletePost, type BlogPost } from "../lib/blogApi";
+import { getAllPosts, deletePost, isPostLive, type BlogPost } from "../lib/blogApi";
 import EmailStatusCell, { needsEmailAttention } from "../components/admin/EmailStatusCell";
 import type { EmailStatus } from "../lib/formEmail";
 import AppointmentDetailModal from "../components/admin/AppointmentDetailModal";
@@ -17,18 +17,27 @@ interface AppointmentSummary {
   created_at: string;
 }
 
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    published: "bg-emerald-100 text-emerald-700 border-emerald-200",
-    draft: "bg-amber-100 text-amber-700 border-amber-200",
-    scheduled: "bg-blue-100 text-blue-700 border-blue-200",
-  };
+function StatusBadge({ post }: { post: BlogPost }) {
+  const date = post.published_at ? new Date(post.published_at) : null;
+  const live = isPostLive(post);
+  const scheduled = post.status === "published" && !!date && !live;
+  const style = live
+    ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+    : scheduled
+      ? "bg-blue-100 text-blue-700 border-blue-200"
+      : "bg-amber-100 text-amber-700 border-amber-200";
+  const label = live
+    ? "Published"
+    : scheduled
+      ? `Scheduled for ${date!.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })}`
+      : "Draft";
   return (
-    <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${styles[status] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
-      {status.charAt(0).toUpperCase() + status.slice(1)}
+    <span className={`text-xs font-medium px-2.5 py-1 rounded-full border whitespace-nowrap ${style}`}>
+      {label}
     </span>
   );
 }
+
 
 function SkeletonRow({ cols = 7 }: { cols?: number }) {
   return (
@@ -112,7 +121,7 @@ export default function AdminBlogPage() {
 
   const apptThisWeek = appointments.filter((a) => new Date(a.created_at) >= startOfWeek).length;
   const apptThisMonth = appointments.filter((a) => new Date(a.created_at) >= startOfMonth).length;
-  const publishedPosts = posts.filter((p) => p.status === "published").length;
+  const publishedPosts = posts.filter(isPostLive).length;
   const totalViews = posts.reduce((sum, p) => sum + (p.views ?? 0), 0);
   const apptNeedingAttention = appointments.filter((a) => needsEmailAttention(a.email_status)).length;
   const visibleAppointments = apptFilter === "attention"
@@ -343,7 +352,7 @@ export default function AdminBlogPage() {
                     <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Status</th>
                     <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Read Time</th>
                     <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Views</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Date</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Publish Date</th>
                     <th className="text-right px-4 py-3 font-medium text-gray-500 text-xs uppercase tracking-wide">Actions</th>
                   </tr>
                 </thead>
@@ -391,7 +400,7 @@ export default function AdminBlogPage() {
                           ) : <span className="text-gray-300">—</span>}
                         </td>
                         <td className="px-4 py-3">
-                          <StatusBadge status={post.status} />
+                          <StatusBadge post={post} />
                         </td>
                         <td className="px-4 py-3 text-gray-500">
                           <span className="flex items-center gap-1">
@@ -404,13 +413,13 @@ export default function AdminBlogPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-gray-400 text-xs">
-                          {new Date(post.created_at).toLocaleDateString("en-CA", {
-                            month: "short", day: "numeric", year: "numeric"
-                          })}
+                          {post.published_at
+                            ? new Date(post.published_at).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })
+                            : <span className="text-gray-300">Not set</span>}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-1">
-                            {post.status === "published" && (
+                            {isPostLive(post) && (
                               <a
                                 href={`/blog/${post.slug}`}
                                 target="_blank"

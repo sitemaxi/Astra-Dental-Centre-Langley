@@ -38,11 +38,16 @@ export interface BlogPost {
 export type BlogPostInsert = Omit<BlogPost, "id" | "created_at" | "updated_at" | "views">;
 export type BlogPostUpdate = Partial<BlogPostInsert>;
 
+export function isPostLive(post: Pick<BlogPost, "status" | "published_at">): boolean {
+  return post.status === "published" && !!post.published_at && new Date(post.published_at).getTime() <= Date.now();
+}
+
 export async function getPublishedPosts(): Promise<BlogPost[]> {
   const { data, error } = await supabase
     .from("blog_posts")
     .select("*")
     .eq("status", "published")
+    .lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false });
   if (error) throw error;
   return (data ?? []) as BlogPost[];
@@ -52,6 +57,7 @@ export async function getAllPosts(): Promise<BlogPost[]> {
   const { data, error } = await supabase
     .from("blog_posts")
     .select("*")
+    .order("published_at", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data ?? []) as BlogPost[];
