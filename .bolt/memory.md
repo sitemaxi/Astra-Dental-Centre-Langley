@@ -26,13 +26,17 @@
 - Blog list ordered by publish date, newest first; related posts show only live posts.
 - Resolved: overdue scheduled posts ("Bleeding Gums", "Invisalign or Braces") reverted to drafts; user will manually date/publish them later.
 - Remaining scheduled posts: "Tooth Extraction Aftercare" (Dec 14, 2026) and "Can This Tooth Be Saved?" (Dec 30, 2026) — auto-publish on those dates.
-- SEO canonical fix (planned): all site URLs must be non-www `https://astradentalcentre.com`. Site URL is hard-coded in `src/components/SEOHead.tsx`, `src/components/SchemaMarkup.tsx`, `index.html` (og/twitter image fallbacks), `public/robots.txt`, `public/sitemap.xml` (68 URLs). Each page's canonical should be its own non-www URL. Do not touch Google/Microsoft tag URLs (GTM, Analytics, Clarity) that contain "www".
-- User filled in GSC inputs herself; she handles sitemap resubmission in Search Console after publish (publishing is done by the user, not the assistant).
-- Pending unpublished changes (security, blog dates, canonical fix) go live together on next publish.
+- Canonical fix (approved plan): all site URLs non-www `https://astradentalcentre.com`. Site URL hard-coded in `SEOHead.tsx`, `SchemaMarkup.tsx`, `index.html` (og/twitter image fallbacks), `robots.txt`, `sitemap.xml`. Do not touch GTM/Analytics/Clarity tag URLs containing "www".
+- Terms page visible "www.astradentalcentre.com" text: leave as is (user decision).
+- Sitemap: swap 5 redirecting old service URLs to new paths (crowns/bridges → prosthodontics, white-fillings → composite-fillings, root-amputation → endodontics, gum-surgery → periodontics); remove other 3 (targets already listed — avoids duplicates). Sitemap goes 68 → 65 URLs. User resubmits sitemap in GSC after her own publish.
+- Approved: blog post canonicals get trailing slash (`/blog/post-name/`), matched across article schema, blog breadcrumb, and internal links (list, featured, related). No route changes; slash-less URLs still work.
+- Approved: 404 page loses homepage canonical and gets noindex; still returns real 404 status.
+- Pending unpublished changes (security, blog dates, canonical/sitemap/slash fixes) go live together on next user publish.
+- Known follow-up option: sitemap lists only blog index, not individual posts — offered, no decision yet.
 
 ## Open questions & assumptions
 
-- Terms page shows "www.astradentalcentre.com" as visible text — change or leave? Awaiting user answer.
-- Sitemap still lists 8 old service URLs that now redirect (e.g. /general-dentistry/crowns/ → /prosthodontics/crowns/) — swap to new URLs? Awaiting answer.
-- Flagged but untouched: blog post canonicals lack trailing slash; 404 page canonicals point to homepage.
+- Whether to add individual blog post URLs to the sitemap in a later pass — awaiting user.
+- Flagged but untouched: none remaining (trailing slash and 404 canonical now approved to fix).
 - Assumption: same www canonical issue exists on every page (single hard-coded site URL).
+- Assumption: assistant cannot publish; all deploys done by the user.
