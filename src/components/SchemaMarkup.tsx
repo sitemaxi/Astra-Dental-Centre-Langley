@@ -1,6 +1,6 @@
 import { Helmet } from "react-helmet-async";
 
-const SITE_URL = "https://www.astradentalcentre.com";
+const SITE_URL = "https://astradentalcentre.com";
 const CLINIC_IMAGE = `${SITE_URL}/Astra_Dental_Langley_Office.png`;
 
 const DENTIST_BASE = {
@@ -111,7 +111,7 @@ export function ArticleSchema({
     headline: title,
     description,
     image: image ?? CLINIC_IMAGE,
-    url: `${SITE_URL}/blog/${slug}`,
+    url: `${SITE_URL}/blog/${slug}/`,
     datePublished: publishedAt ?? undefined,
     dateModified: modifiedAt ?? publishedAt ?? undefined,
     author: {
@@ -123,7 +123,7 @@ export function ArticleSchema({
       name: "Astra Dental Centre",
       logo: { "@type": "ImageObject", url: `${SITE_URL}/Astra_Dental_LOGO_PNG.png` },
     },
-    mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE_URL}/blog/${slug}` },
+    mainEntityOfPage: { "@type": "WebPage", "@id": `${SITE_URL}/blog/${slug}/` },
   };
 
   const faqSchema =

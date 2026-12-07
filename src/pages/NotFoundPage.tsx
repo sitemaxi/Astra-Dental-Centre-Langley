@@ -9,7 +9,7 @@ export default function NotFoundPage() {
         title="Page Not Found | Astra Dental Centre"
         description="The page you are looking for does not exist. Return to Astra Dental Centre homepage."
         noIndex
-        canonicalPath="/"
+        canonicalPath={null}
       />
       <div className="min-h-screen bg-surface flex items-center justify-center px-4">
         <div className="text-center max-w-md">

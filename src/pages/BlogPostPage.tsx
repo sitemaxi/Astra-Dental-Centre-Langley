@@ -51,7 +51,7 @@ function FaqAccordion({ faqs }: { faqs: { question: string; answer: string }[] }
 
 function RelatedPost({ post }: { post: BlogPost }) {
   return (
-    <Link to={`/blog/${post.slug}`} className="group block bg-white rounded-2xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
+    <Link to={`/blog/${post.slug}/`} className="group block bg-white rounded-2xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
       {post.featured_image && (
         <div className="aspect-video overflow-hidden bg-gray-100">
           <img src={post.featured_image} alt={post.featured_image_alt ?? ""} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -142,7 +142,7 @@ export default function BlogPostPage() {
         description={post.meta_description ?? post.excerpt ?? `Read ${post.title} on the Astra Dental Centre blog.`}
         ogImage={post.featured_image ?? undefined}
         ogType="article"
-        canonicalPath={`/blog/${post.slug}`}
+        canonicalPath={`/blog/${post.slug}/`}
       />
       <ArticleSchema
         title={post.title}
@@ -153,7 +153,7 @@ export default function BlogPostPage() {
         authorName={post.author_name}
         faqs={post.faq_section ?? undefined}
       />
-      <BreadcrumbSchema items={[{ label: "Blog", href: "/blog/" }, { label: post.title, href: `/blog/${post.slug}` }]} />
+      <BreadcrumbSchema items={[{ label: "Blog", href: "/blog/" }, { label: post.title, href: `/blog/${post.slug}/` }]} />
       <div className="max-w-[720px] mx-auto">
 
         {/* Back link */}

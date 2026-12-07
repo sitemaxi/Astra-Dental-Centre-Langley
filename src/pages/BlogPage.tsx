@@ -14,7 +14,7 @@ function formatDate(iso: string | null): string {
 function PostCard({ post }: { post: BlogPost }) {
   return (
     <Link
-      to={`/blog/${post.slug}`}
+      to={`/blog/${post.slug}/`}
       className="group bg-white rounded-2xl border border-gray-100 hover:shadow-lg transition-all duration-300 overflow-hidden"
     >
       {post.featured_image ? (
@@ -153,7 +153,7 @@ export default function BlogPage() {
               {featured && (
                 <div className="mb-14">
                   <Link
-                    to={`/blog/${featured.slug}`}
+                    to={`/blog/${featured.slug}/`}
                     className="group grid grid-cols-1 lg:grid-cols-2 gap-0 bg-white rounded-3xl overflow-hidden shadow-card hover:shadow-card-hover transition-all duration-300 service-card border border-gray-100"
                   >
                     {featured.featured_image ? (

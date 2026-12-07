@@ -9,4 +9,4 @@ Disallow: /admin/locations
 Disallow: /admin/service-images
 Disallow: /admin/patient-forms
 
-Sitemap: https://www.astradentalcentre.com/sitemap.xml
+Sitemap: https://astradentalcentre.com/sitemap.xml

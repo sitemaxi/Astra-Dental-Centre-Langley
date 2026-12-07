@@ -1,7 +1,7 @@
 import { Helmet } from "react-helmet-async";
 import { useLocation } from "react-router-dom";
 
-const SITE_URL = "https://www.astradentalcentre.com";
+const SITE_URL = "https://astradentalcentre.com";
 const DEFAULT_OG_IMAGE = `${SITE_URL}/Astra_Dental_Langley_Office.png`;
 const SITE_NAME = "Astra Dental Centre";
 
@@ -12,7 +12,7 @@ interface SEOHeadProps {
   ogImage?: string;
   ogType?: "website" | "article";
   noIndex?: boolean;
-  canonicalPath?: string;
+  canonicalPath?: string | null;
 }
 
 export default function SEOHead({
@@ -25,7 +25,7 @@ export default function SEOHead({
   canonicalPath,
 }: SEOHeadProps) {
   const { pathname } = useLocation();
-  const canonical = `${SITE_URL}${canonicalPath ?? pathname}`;
+  const canonical = canonicalPath === null ? null : `${SITE_URL}${canonicalPath ?? pathname}`;
   const fullTitle = title.includes(SITE_NAME) ? title : `${title} | ${SITE_NAME}`;
 
   return (
@@ -33,7 +33,7 @@ export default function SEOHead({
       <title>{fullTitle}</title>
       <meta name="description" content={description} />
       {keywords && <meta name="keywords" content={keywords} />}
-      <link rel="canonical" href={canonical} />
+      {canonical && <link rel="canonical" href={canonical} />}
       {noIndex && <meta name="robots" content="noindex, nofollow" />}
 
       {/* Open Graph */}
@@ -41,7 +41,7 @@ export default function SEOHead({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:type" content={ogType} />
-      <meta property="og:url" content={canonical} />
+      {canonical && <meta property="og:url" content={canonical} />}
       <meta property="og:image" content={ogImage} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
