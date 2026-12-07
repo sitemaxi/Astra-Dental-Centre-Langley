@@ -13,20 +13,20 @@
 
 - Built with Vite + React, Tailwind CSS, lucide-react icons (per `.bolt/prompt`; no extra UI packages unless requested).
 - Admin blog editor has a 10-second auto-save loop; publishing via Save Draft / Publish buttons. UX expectation: edits should never be silently reverted by auto-save.
-- Plan: single "Publish date and time" field replaces dual date boxes; Publish button relabels to "Schedule" when date is future.
-- Admin list shows status tags: "Scheduled for [date]" vs "Published".
+- Single "Publish date and time" field replaces dual date boxes; Publish button relabels to "Schedule" when date is future.
+- Admin list shows status tags: "Scheduled for [date]", "Published", or "Draft"; lists publish date, not creation date.
 
 ## Decisions, constraints & rationale
 
 - Auto-save must capture all fields and pause during explicit Save/Publish; editor reloads saved state after publish (root cause of user-reported "date not updating").
 - Publish dates stored as local (Langley) midnight, not UTC, to avoid dates drifting a day early.
 - Publish keeps any user-set date; today is only the default when date is empty.
-- User confirmed: future-dated posts stay hidden (blog list, article page, direct links) until their date/time; appear automatically on that date. Moving date back/forward toggles visibility. Enforcement in database.
-- User confirmed: blog list ordered by publish date, newest first; changing a date reorders the post.
+- Future-dated posts stay hidden (blog list, article page, direct links) until their date/time; appear automatically on that date. Moving date back/forward toggles visibility. Enforcement in database.
+- Blog list ordered by publish date, newest first; changing a date reorders the post.
 - Related posts on article pages show only live posts.
-- Four existing posts stuck in "Scheduled" state; two have past dates ("Bleeding Gums", "Invisalign or Braces") and will go live immediately once fixed — pending user answer on whether to republish, re-date, or revert to drafts.
+- Resolved: overdue scheduled posts ("Bleeding Gums", "Invisalign or Braces") are reverted to drafts; user declined new dates for now — they stay hidden until manually dated and published/scheduled.
+- Remaining two scheduled posts kept as-is: "Tooth Extraction Aftercare" (Dec 14, 2026) and "Can This Tooth Be Saved?" (Dec 30, 2026) — will auto-publish on those dates.
 
 ## Open questions & assumptions
 
-- Assumed "block section" meant "blog section."
-- Unresolved: for the two past-due scheduled posts, go live immediately, get new dates, or revert to drafts?
+- None currently open; drafts await user-chosen dates before going live.
